@@ -1,0 +1,65 @@
+# Project: "CaddieMate" - Custom Golf Companion App
+# Role: Senior Mobile Architect & UI/UX Designer
+
+## 1. Project Overview
+I need you to build a custom, personal golf companion app as a gift. The app should focus on utility, data persistence, and a clean user experience. It combines scoring, course management, weather forecasting, and historical tracking.
+
+**Tech Stack Preference:** React Native (Expo) or Flutter (whichever you judge best for rapid UI development and camera integration). Use local storage (AsyncStorage/SQLite) for data persistence to ensure no data is lost if the app closes.
+
+---
+
+## 2. Core Feature Specifications
+
+### A. Pre-Game Planning & Scheduling
+* **"Upcoming Games" Dashboard:** Allow users to schedule a round by inputting: Course Name, Date, and Tee Time.
+* **Forecast Logic:** When a game is scheduled, fetch and display the specific weather forecast for that course location at the scheduled date/time.
+* **Quick Start:** On the day of play, allow the user to tap the scheduled game to pre-load the setup flow.
+
+### B. Round Setup (The "Check-In" Flow)
+* **Player Input:** Prompt for number of players + names.
+* **Tee Box Selector:** *Crucial:* For each player, ask which Tee Box they are playing (e.g., Blue, White, Red) to enable accurate handicap/scoring later.
+* **Course Data Injection (Two Methods):**
+    1.  **OCR Scan & Verify:** Use the camera to scan a physical scorecard. Extract Course Name, Par, Distances, and Rules. *Requirement:* Display extracted data to the user for verification ("Does this look right?") before accepting.
+    2.  **Online Search:** Fallback option to search the course name and fetch data (Pars, Strategy, Facilities info) from open web sources.
+
+### C. The Active Round (Main Interface)
+* **Clean Scoring UI:** Simple inputs for Score and Putt Count per player.
+* **"Gimme" Toggle:** Add a checkbox for "Gimme" putts. These count as strokes but are tracked separately in the stats database.
+* **Navigation:**
+    * Manual trigger to advance to the next hole.
+    * Full bidirectional navigation (Next/Prev) to edit prior holes without ending the round.
+* **Historical "Ghost" Stats:** If the user has played this course before, display their previous score/putts and average score for the *current specific hole* at the start of the hole.
+
+### D. Utility & Sensors (Logic Constraints)
+* **Pace of Play (Passive):**
+    * Start timer upon "Begin Round".
+    * Compare current duration vs. course average (or estimate).
+    * *Visual Only:* Display a subtle `+5m` (behind) or `-2m` (ahead) indicator. **DO NOT** send notifications or nagging alerts.
+    * **"Waiting" Button:** A toggle to pause the timer if waiting on the group ahead.
+* **Weather at the Turn:** Trigger an API call at the 9th hole (or midway) to update wind/rain data specifically for the remaining estimated playtime.
+* **Location Services:** Use "On-Demand" fetching only (do not track continuously) to save battery. Use GPS only when needed for distance/weather checks.
+
+### E. Post-Round & State Management
+* **Handicap Integration:** At round end, ask: "Should I store this round to [Player Name]'s handicap?"
+* **Persistence:** Auto-save state on every input. If the app crashes or closes, it must reopen exactly where the user left off.
+* **Round Completion:** Explicit "End Round" confirmation after 18 holes, plus a menu option to "End Game Early."
+
+---
+
+## 3. Specialized Logic: Battery Optimization
+* **Monitoring:** Monitor battery level in the background.
+* **Trigger:** If battery <= 10%:
+    * **Action:** Display a modal: "Battery is low (10%). Switch to High Contrast Mode?"
+    * **Execution:** If yes, switch UI to pure Black/White high-contrast theme (OLED optimization). Do not switch automatically.
+
+## 4. Design Vibe
+* **Aesthetic:** "Modern Utility." Large, tap-friendly buttons (golfers wear gloves). High legibility.
+* **Tone:** Helpful, not annoying.
+
+## 5. Implementation Plan (Execute in this order)
+1.  **Skeleton:** Set up the navigation stack (Home, Setup, Active Round, Summary) and persistence layer.
+2.  **Core Logic:** Build the Scoring Engine (Players, Tees, Par, Score/Putts/Gimmes).
+3.  **Data Fetching:** Implement the Weather API and OCR "Scan & Verify" logic.
+4.  **Polish:** Add the Battery Monitor, Pace of Play visualizer, and "Waiting" toggle.
+
+**Please begin by generating the file structure and the core data models (TypeScript interfaces) for a Round, Player, and Course.**
