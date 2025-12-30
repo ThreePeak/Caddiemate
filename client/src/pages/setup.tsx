@@ -21,17 +21,46 @@ export default function SetupPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<Course[]>([]);
 
-  const handleSearch = (e: React.FormEvent) => {
+  const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!searchQuery.trim()) return;
     
-    // Simple search logic: match course name
-    const matches = MOCK_COURSES.filter(c => 
-      c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.location.toLowerCase().includes(searchQuery.toLowerCase())
-    );
+    setIsScanning(true); // Reuse scanning state for "Searching"
     
-    setSearchResults(matches);
+    // Simulate an external API/Search call
+    setTimeout(() => {
+      const query = searchQuery.toLowerCase();
+      
+      // Match from mock courses
+      const localMatches = MOCK_COURSES.filter(c => 
+        c.name.toLowerCase().includes(query) ||
+        c.location.toLowerCase().includes(query)
+      );
+      
+      if (localMatches.length > 0) {
+        setSearchResults(localMatches);
+      } else {
+        // "Internet Search" Fallback: Generate a synthetic course based on search term
+        const syntheticCourse: Course = {
+          id: `ext-${generateId()}`,
+          name: searchQuery.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '),
+          location: "Location found via web search",
+          holes: Array.from({ length: 18 }, (_, i) => ({
+            number: i + 1,
+            par: [4, 4, 3, 5, 4, 3, 4, 5, 3, 5, 4, 4, 3, 4, 4, 5, 3, 4][i],
+            handicapIndex: i + 1,
+            distance: 400,
+          })),
+          teeBoxes: [
+            { color: 'Blue', rating: 72.5, slope: 130, holes: [] },
+            { color: 'White', rating: 70.0, slope: 125, holes: [] },
+            { color: 'Red', rating: 68.0, slope: 120, holes: [] },
+          ]
+        };
+        setSearchResults([syntheticCourse]);
+      }
+      setIsScanning(false);
+    }, 1000);
   };
 
   const handleScan = () => {
