@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useRoute, useLocation } from "wouter";
 import { storage } from "@/lib/storage";
 import { Round, HoleScore, Player } from "@/types/golf";
-import { ChevronLeft, ChevronRight, CheckSquare, Square, Flag, MoreHorizontal, PauseCircle } from "lucide-react";
+import { ChevronLeft, ChevronRight, CheckSquare, Square, Flag, MoreHorizontal, PauseCircle, Table, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MOCK_COURSES, MOCK_PLAYERS } from "@/lib/mock-data";
 import { useToast } from "@/hooks/use-toast";
@@ -13,6 +13,7 @@ export default function ActiveRoundPage() {
   const { toast } = useToast();
   const [round, setRound] = useState<Round | null>(null);
   const [players, setPlayers] = useState<Player[]>([]);
+  const [showScorecard, setShowScorecard] = useState(false);
   
   // Timer for Pace of Play
   const [elapsedTime, setElapsedTime] = useState(0); // seconds
@@ -23,16 +24,18 @@ export default function ActiveRoundPage() {
       const storedRound = storage.getRound(params.id);
       if (storedRound) {
         setRound(storedRound);
-        // Hydrate full player objects from IDs
-        const allPlayers = MOCK_PLAYERS; // In real app, fetch from storage
-        const roundPlayers = storedRound.players.map(rp => allPlayers.find(p => p.id === rp.playerId)!);
+        // Hydrate players
+        const allPlayers = storage.getPlayers().length > 0 ? storage.getPlayers() : MOCK_PLAYERS;
+        const roundPlayers = storedRound.players.map(rp => {
+            const p = allPlayers.find(player => player.id === rp.playerId);
+            return p || { id: rp.playerId, name: 'Unknown', handicap: 0 };
+        });
         setPlayers(roundPlayers);
         
-        // Init timer (mock start time diff)
+        // Init timer
         const start = new Date(storedRound.startTime || Date.now()).getTime();
         setElapsedTime(Math.floor((Date.now() - start) / 1000));
       } else {
-        // Fallback or error
         setLocation('/'); 
       }
     }
@@ -52,35 +55,26 @@ export default function ActiveRoundPage() {
   const course = MOCK_COURSES.find(c => c.id === round.courseId) || MOCK_COURSES[0];
   const holeData = course.holes[currentHoleIndex];
 
-  // Pace of Play Logic (Passive)
-  // Assume ~15 mins per hole average
+  // Pace of Play Logic
   const targetTime = round.currentHole * 15 * 60; 
   const paceDiff = elapsedTime - targetTime;
   const paceStatus = paceDiff > 300 ? 'behind' : paceDiff < -120 ? 'ahead' : 'on-pace';
-
-  const formatTime = (seconds: number) => {
-    const h = Math.floor(seconds / 3600);
-    const m = Math.floor((seconds % 3600) / 60);
-    return `${h}:${m.toString().padStart(2, '0')}`;
-  };
 
   const updateScore = (playerId: string, field: 'strokes' | 'putts', delta: number) => {
     const updatedRound = { ...round };
     const playerIndex = updatedRound.players.findIndex(p => p.playerId === playerId);
     if (playerIndex === -1) return;
 
-    // Initialize scores array for this player if empty
     if (!updatedRound.players[playerIndex].scores[currentHoleIndex]) {
         updatedRound.players[playerIndex].scores[currentHoleIndex] = {
             holeNumber: round.currentHole,
-            strokes: holeData.par, // Default to par
-            putts: 2, // Default to 2 putts
+            strokes: holeData.par,
+            putts: 2,
             gimme: false
         };
     }
 
     const currentScore = updatedRound.players[playerIndex].scores[currentHoleIndex];
-    
     if (field === 'strokes') {
         currentScore.strokes = Math.max(1, currentScore.strokes + delta);
     } else if (field === 'putts') {
@@ -95,7 +89,6 @@ export default function ActiveRoundPage() {
     const updatedRound = { ...round };
     const playerIndex = updatedRound.players.findIndex(p => p.playerId === playerId);
     
-    // Ensure initialized
     if (!updatedRound.players[playerIndex].scores[currentHoleIndex]) {
         updatedRound.players[playerIndex].scores[currentHoleIndex] = {
             holeNumber: round.currentHole,
@@ -116,7 +109,6 @@ export default function ActiveRoundPage() {
     const newHole = round.currentHole + delta;
     if (newHole < 1 || newHole > 18) {
         if (newHole > 18) {
-            // Suggest End Round
             if (confirm("End Round?")) {
                 setLocation('/');
             }
@@ -124,7 +116,6 @@ export default function ActiveRoundPage() {
         return;
     }
     
-    // Weather at the turn logic
     if (newHole === 10 && delta > 0) {
         toast({
             title: "Weather Update (Back 9)",
@@ -139,7 +130,7 @@ export default function ActiveRoundPage() {
   };
 
   return (
-    <div className="flex flex-col h-screen bg-background text-foreground font-sans">
+    <div className="flex flex-col h-screen bg-background text-foreground font-sans relative">
       {/* HEADER */}
       <header className="bg-card shadow-sm border-b border-border z-10">
         <div className="px-4 py-3 flex justify-between items-center">
@@ -151,30 +142,47 @@ export default function ActiveRoundPage() {
                 </div>
             </div>
             
-            {/* Pace of Play Indicator */}
-            <div className="flex flex-col items-end">
-                <div className={cn(
-                    "px-2 py-1 rounded-md text-xs font-bold flex items-center gap-1",
-                    paceStatus === 'behind' ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400" :
-                    paceStatus === 'ahead' ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" :
-                    "bg-secondary text-muted-foreground"
-                )}>
-                    {paceStatus === 'behind' ? '+' : paceStatus === 'ahead' ? '-' : ''}
-                    {Math.abs(Math.floor(paceDiff / 60))}m
-                    {paceStatus === 'behind' && <span className="hidden sm:inline"> Behind</span>}
-                </div>
+            <div className="flex gap-2 items-center">
                 <button 
-                  onClick={() => setIsPaused(!isPaused)} 
-                  className="text-[10px] text-muted-foreground flex items-center gap-1 mt-1 hover:text-primary"
+                  onClick={() => setShowScorecard(true)}
+                  className="p-2 bg-secondary rounded-lg text-muted-foreground hover:text-primary transition-colors"
                 >
-                  {isPaused ? "Resume Timer" : "Wait/Pause"}
+                    <Table size={20} />
                 </button>
+                <div className="flex flex-col items-end">
+                    <div className={cn(
+                        "px-2 py-1 rounded-md text-[10px] font-bold flex items-center gap-1",
+                        paceStatus === 'behind' ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400" :
+                        paceStatus === 'ahead' ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" :
+                        "bg-secondary text-muted-foreground"
+                    )}>
+                        {paceStatus === 'behind' ? '+' : paceStatus === 'ahead' ? '-' : ''}
+                        {Math.abs(Math.floor(paceDiff / 60))}m
+                    </div>
+                </div>
             </div>
         </div>
       </header>
 
       {/* SCROLLABLE SCORING AREA */}
       <main className="flex-1 overflow-y-auto p-4 pb-32 space-y-4">
+        {/* Hole Stats Card */}
+        <div className="bg-primary/5 border border-primary/20 rounded-2xl p-4 flex justify-between items-center">
+           <div>
+              <p className="text-[10px] font-bold text-primary uppercase mb-1">Hole {round.currentHole} Info</p>
+              <div className="flex gap-4">
+                 <div>
+                    <p className="text-xs text-muted-foreground">Handicap</p>
+                    <p className="font-bold">#{holeData.handicapIndex}</p>
+                 </div>
+                 <div>
+                    <p className="text-xs text-muted-foreground">Strategy</p>
+                    <p className="text-xs font-medium">Bunker left at 220y. Green slopes back-to-front.</p>
+                 </div>
+              </div>
+           </div>
+        </div>
+
         {round.players.map((rp, idx) => {
             const player = players.find(p => p.id === rp.playerId);
             if (!player) return null;
@@ -184,16 +192,17 @@ export default function ActiveRoundPage() {
 
             return (
                 <div key={rp.playerId} className="bg-card rounded-2xl p-5 border border-border shadow-sm">
-                    {/* Player Header */}
                     <div className="flex justify-between items-center mb-6">
                         <div className="flex items-center gap-3">
                             <div className="w-8 h-8 rounded-full bg-secondary flex items-center justify-center font-bold text-sm">
                                 {player.name.charAt(0)}
                             </div>
-                            <span className="font-bold text-lg">{player.name}</span>
+                            <div className="flex flex-col">
+                                <span className="font-bold text-lg">{player.name}</span>
+                                <span className="text-[10px] text-muted-foreground uppercase">{rp.teeColor} Tee</span>
+                            </div>
                         </div>
                         
-                        {/* Current Score to Par for Hole */}
                         <div className={cn(
                             "w-10 h-10 rounded-full flex items-center justify-center font-sport font-bold text-xl border-2",
                             relativeToPar < 0 ? "border-primary text-primary bg-primary/10" :
@@ -204,11 +213,10 @@ export default function ActiveRoundPage() {
                         </div>
                     </div>
 
-                    {/* Main Scoring Controls */}
                     <div className="flex items-center justify-between gap-4 mb-6">
                         <button 
                           onClick={() => updateScore(rp.playerId, 'strokes', -1)}
-                          className="w-16 h-16 rounded-xl bg-secondary hover:bg-secondary/80 flex items-center justify-center text-3xl font-bold touch-target active:scale-95 transition-transform"
+                          className="w-16 h-16 rounded-xl bg-secondary flex items-center justify-center text-3xl font-bold"
                         >
                           -
                         </button>
@@ -220,7 +228,7 @@ export default function ActiveRoundPage() {
 
                         <button 
                           onClick={() => updateScore(rp.playerId, 'strokes', 1)}
-                          className="w-16 h-16 rounded-xl bg-primary text-primary-foreground flex items-center justify-center text-3xl font-bold touch-target active:scale-95 transition-transform shadow-lg shadow-primary/20"
+                          className="w-16 h-16 rounded-xl bg-primary text-primary-foreground flex items-center justify-center text-3xl font-bold shadow-lg shadow-primary/20"
                         >
                           +
                         </button>
@@ -228,24 +236,13 @@ export default function ActiveRoundPage() {
 
                     <div className="h-px bg-border my-4" />
 
-                    {/* Secondary Controls: Putts & Gimme */}
                     <div className="grid grid-cols-2 gap-4">
                         <div className="flex flex-col items-center p-2 bg-secondary/30 rounded-xl">
                             <span className="text-[10px] font-bold text-muted-foreground uppercase mb-2">PUTTS</span>
                             <div className="flex items-center gap-3">
-                                <button 
-                                  onClick={() => updateScore(rp.playerId, 'putts', -1)}
-                                  className="w-8 h-8 rounded-full bg-background border border-border flex items-center justify-center font-bold"
-                                >
-                                  -
-                                </button>
+                                <button onClick={() => updateScore(rp.playerId, 'putts', -1)} className="w-8 h-8 rounded-full bg-background border border-border flex items-center justify-center font-bold">-</button>
                                 <span className="font-sport font-bold text-xl w-4 text-center">{scoreData.putts}</span>
-                                <button 
-                                  onClick={() => updateScore(rp.playerId, 'putts', 1)}
-                                  className="w-8 h-8 rounded-full bg-background border border-border flex items-center justify-center font-bold"
-                                >
-                                  +
-                                </button>
+                                <button onClick={() => updateScore(rp.playerId, 'putts', 1)} className="w-8 h-8 rounded-full bg-background border border-border flex items-center justify-center font-bold">+</button>
                             </div>
                         </div>
 
@@ -257,32 +254,93 @@ export default function ActiveRoundPage() {
                           )}
                         >
                             <span className="text-[10px] font-bold text-muted-foreground uppercase mb-1">GIMME?</span>
-                            {scoreData.gimme ? (
-                                <CheckSquare className="text-primary" size={24} />
-                            ) : (
-                                <Square className="text-muted-foreground/50" size={24} />
-                            )}
+                            {scoreData.gimme ? <CheckSquare className="text-primary" size={24} /> : <Square className="text-muted-foreground/50" size={24} />}
                         </div>
                     </div>
                 </div>
             );
         })}
-
-        {/* Previous Hole Ghost Stats (Mock) */}
-        <div className="p-4 rounded-xl border border-dashed border-muted-foreground/30 flex items-center gap-3 opacity-60">
-            <MoreHorizontal size={20} className="text-muted-foreground" />
-            <p className="text-xs text-muted-foreground italic">Tiger W. avg on this hole: 3.8 strokes</p>
-        </div>
       </main>
+
+      {/* FULL SCORECARD MODAL */}
+      {showScorecard && (
+        <div className="fixed inset-0 bg-background/95 backdrop-blur-md z-[60] overflow-y-auto p-4 animate-in fade-in duration-200">
+           <div className="max-w-4xl mx-auto">
+              <div className="flex justify-between items-center mb-6">
+                 <h2 className="text-2xl font-sport font-bold">FULL SCORECARD</h2>
+                 <button onClick={() => setShowScorecard(false)} className="p-2 bg-secondary rounded-full"><X size={24}/></button>
+              </div>
+
+              <div className="bg-card border border-border rounded-2xl overflow-x-auto shadow-xl">
+                 <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                       <tr className="bg-secondary/50 text-muted-foreground">
+                          <th className="p-3 border-r border-border font-bold sticky left-0 bg-card">HOLE</th>
+                          {Array.from({length: 18}).map((_, i) => (
+                             <th key={i} className={cn("p-2 text-center border-r border-border min-w-[32px]", i === currentHoleIndex && "bg-primary/20 text-primary")}>
+                                {i + 1}
+                             </th>
+                          ))}
+                          <th className="p-3 text-center font-bold">OUT</th>
+                       </tr>
+                       <tr className="bg-secondary/30 text-[10px]">
+                          <th className="p-3 border-r border-border sticky left-0 bg-card">PAR</th>
+                          {course.holes.map((h, i) => (
+                             <td key={i} className="p-2 text-center border-r border-border font-bold">
+                                {h.par}
+                             </td>
+                          ))}
+                          <td className="p-2 text-center font-bold">{course.holes.reduce((s, h) => s + h.par, 0)}</td>
+                       </tr>
+                    </thead>
+                    <tbody>
+                       {round.players.map((rp, pIdx) => {
+                          const player = players.find(p => p.id === rp.playerId);
+                          const total = rp.scores.reduce((s, score) => s + (score?.strokes || 0), 0);
+                          return (
+                             <tr key={rp.playerId} className="border-t border-border">
+                                <th className="p-3 border-r border-border font-bold sticky left-0 bg-card whitespace-nowrap">
+                                   {player?.name}
+                                </th>
+                                {Array.from({length: 18}).map((_, i) => {
+                                   const holeScore = rp.scores[i];
+                                   return (
+                                      <td key={i} className={cn(
+                                        "p-2 text-center border-r border-border font-sport text-sm",
+                                        i === currentHoleIndex && "bg-primary/5 font-bold"
+                                      )}>
+                                         {holeScore?.strokes || '-'}
+                                      </td>
+                                   );
+                                })}
+                                <td className="p-2 text-center font-sport font-bold text-primary">{total || '-'}</td>
+                             </tr>
+                          );
+                       })}
+                    </tbody>
+                 </table>
+              </div>
+              
+              <div className="mt-8 grid grid-cols-2 gap-4">
+                 <div className="p-4 bg-secondary/20 rounded-xl">
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase mb-1">Elapsed Time</p>
+                    <p className="text-xl font-sport font-bold">{Math.floor(elapsedTime/60)}m {elapsedTime%60}s</p>
+                 </div>
+                 <div className="p-4 bg-secondary/20 rounded-xl">
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase mb-1">Course Pace</p>
+                    <p className={cn("text-xl font-sport font-bold", paceStatus === 'behind' ? "text-red-500" : "text-green-500")}>
+                       {paceStatus === 'behind' ? 'Behind' : paceStatus === 'ahead' ? 'Ahead' : 'On Pace'}
+                    </p>
+                 </div>
+              </div>
+           </div>
+        </div>
+      )}
 
       {/* BOTTOM NAVIGATION */}
       <footer className="fixed bottom-0 left-0 right-0 bg-card border-t border-border p-4 pb-6 z-20 shadow-[-1px_-4px_10px_rgba(0,0,0,0.05)]">
         <div className="flex justify-between items-center max-w-md mx-auto">
-            <button 
-              onClick={() => changeHole(-1)}
-              disabled={round.currentHole === 1}
-              className="flex items-center gap-2 text-muted-foreground disabled:opacity-30 font-bold px-4 py-3"
-            >
+            <button onClick={() => changeHole(-1)} disabled={round.currentHole === 1} className="flex items-center gap-2 text-muted-foreground disabled:opacity-30 font-bold px-4 py-3">
                 <ChevronLeft size={20} /> Prev
             </button>
 
@@ -291,10 +349,7 @@ export default function ActiveRoundPage() {
                 <span className="font-sport font-bold text-2xl">{round.currentHole} <span className="text-sm font-sans font-normal text-muted-foreground">/ 18</span></span>
             </div>
 
-            <button 
-               onClick={() => changeHole(1)}
-               className="flex items-center gap-2 bg-foreground text-background font-bold px-6 py-3 rounded-xl touch-target"
-            >
+            <button onClick={() => changeHole(1)} className="flex items-center gap-2 bg-foreground text-background font-bold px-6 py-3 rounded-xl touch-target">
                 Next <ChevronRight size={20} />
             </button>
         </div>
