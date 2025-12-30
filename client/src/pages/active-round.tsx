@@ -165,7 +165,16 @@ export default function ActiveRoundPage() {
                   <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">{course.name}</span>
                   <div className="flex items-baseline gap-2">
                       <h1 className="text-3xl font-sport font-bold text-foreground">Hole {round.currentHole}</h1>
-                      <span className="text-sm font-medium text-muted-foreground">Par {holeData.par} • {holeData.distance}y</span>
+                      <div className="flex gap-2 items-center">
+                        <span className="text-sm font-medium text-muted-foreground">Par {holeData.par} •</span>
+                        <div className="flex gap-1">
+                          {course.teeBoxes.map(tb => (
+                            <span key={tb.color} className="text-[10px] px-1.5 py-0.5 rounded border border-white/10" style={{ backgroundColor: tb.color.toLowerCase(), color: tb.color === 'White' ? 'black' : 'white' }}>
+                              {holeData.distances?.[tb.color] || holeData.distance}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
                   </div>
               </div>
             </div>
@@ -321,6 +330,22 @@ export default function ActiveRoundPage() {
                           ))}
                           <th className="p-3 text-center font-bold">OUT</th>
                        </tr>
+                       {course.teeBoxes.map(tb => (
+                         <tr key={tb.color} className="bg-secondary/10 text-[9px]">
+                            <th className="p-3 border-r border-white/5 sticky left-0 bg-card flex items-center gap-1">
+                              <div className="w-2 h-2 rounded-full" style={{ backgroundColor: tb.color.toLowerCase() }} />
+                              {tb.color.toUpperCase()}
+                            </th>
+                            {course.holes.map((h, i) => (
+                               <td key={i} className="p-2 text-center border-r border-white/5 opacity-60">
+                                  {h.distances?.[tb.color] || h.distance}
+                               </td>
+                            ))}
+                            <td className="p-2 text-center font-bold">
+                              {course.holes.reduce((s, h) => s + (h.distances?.[tb.color] || h.distance || 0), 0)}
+                            </td>
+                         </tr>
+                       ))}
                        <tr className="bg-secondary/30 text-[10px]">
                           <th className="p-3 border-r border-white/5 sticky left-0 bg-card">PAR</th>
                           {course.holes.map((h, i) => (

@@ -4,7 +4,8 @@ export interface Hole {
   number: number;
   par: number;
   handicapIndex: number;
-  distance: number; // in yards
+  distance?: number; // legacy
+  distances?: Record<string, number>; // key: tee color, value: distance
 }
 
 export interface TeeBox {
