@@ -1,54 +1,147 @@
 import { Link, useLocation } from "wouter";
-import { Home, PlusCircle, History, Settings } from "lucide-react";
+import { 
+  Home, PlusCircle, History, Settings, 
+  Map, Trophy, Users, LayoutDashboard, 
+  CloudSun, Zap, MoreHorizontal, Compass,
+  ChevronRight, Calendar, BarChart3, Bell
+} from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useState } from "react";
+
+interface NavItem {
+  icon: any;
+  label: string;
+  path: string;
+  category: 'play' | 'stats' | 'social' | 'system';
+}
+
+const mainNav: NavItem[] = [
+  { icon: Home, label: "Feed", path: "/", category: 'play' },
+  { icon: LayoutDashboard, label: "Hub", path: "/hub", category: 'play' },
+  { icon: PlusCircle, label: "Play", path: "/setup", category: 'play' },
+  { icon: BarChart3, label: "Stats", path: "/stats", category: 'stats' },
+  { icon: MoreHorizontal, label: "More", path: "/menu", category: 'system' },
+];
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
+  const [showFullMenu, setShowFullMenu] = useState(false);
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col font-sans">
-      {/* Main Content Area */}
-      <main className="flex-1 pb-20 overflow-y-auto">
+    <div className="min-h-screen bg-background text-foreground flex flex-col font-sans selection:bg-primary/30">
+      {/* Top Experience Bar */}
+      <header className="fixed top-0 left-0 right-0 h-16 bg-background/80 backdrop-blur-xl border-b border-white/5 z-50 px-6 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
+            <Zap size={18} fill="currentColor" className="text-background" />
+          </div>
+          <span className="text-xl font-bold font-sport tracking-tighter">CADDIEMATE</span>
+        </div>
+        <div className="flex items-center gap-4">
+          <button className="p-2 text-muted-foreground hover:text-primary transition-colors relative">
+            <Bell size={20} />
+            <span className="absolute top-2 right-2 w-2 h-2 bg-primary rounded-full" />
+          </button>
+          <div className="w-8 h-8 rounded-full bg-secondary border border-white/10 overflow-hidden">
+            <img src="https://avatar.vercel.sh/golf" alt="Profile" />
+          </div>
+        </div>
+      </header>
+
+      {/* Primary Content Scrollable */}
+      <main className="flex-1 pt-16 pb-24 overflow-y-auto">
         {children}
       </main>
 
-      {/* Bottom Navigation Bar */}
-      <nav className="fixed bottom-0 left-0 right-0 bg-card border-t border-border h-16 flex items-center justify-around z-50 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
-        <Link href="/">
-          <div className={cn(
-            "flex flex-col items-center justify-center p-2 w-16 rounded-xl transition-all",
-            location === "/" ? "text-primary bg-primary/10" : "text-muted-foreground hover:text-foreground"
-          )}>
-            <Home size={24} />
-            <span className="text-[10px] font-medium mt-1">Home</span>
+      {/* Advanced Drawer Menu (Multi-level approach) */}
+      {showFullMenu && (
+        <div className="fixed inset-0 bg-background/95 backdrop-blur-2xl z-[60] p-8 animate-in fade-in zoom-in-95 duration-200 overflow-y-auto">
+          <div className="flex justify-between items-center mb-8">
+            <h2 className="text-3xl font-sport font-bold text-primary">NAVIGATION</h2>
+            <button onClick={() => setShowFullMenu(false)} className="p-2 bg-secondary rounded-full">
+              <PlusCircle className="rotate-45" />
+            </button>
           </div>
-        </Link>
-        
-        <Link href="/setup">
-          <div className={cn(
-            "flex flex-col items-center justify-center p-2 w-16 rounded-xl transition-all",
-            location === "/setup" ? "text-primary bg-primary/10" : "text-muted-foreground hover:text-foreground"
-          )}>
-            <PlusCircle size={24} />
-            <span className="text-[10px] font-medium mt-1">New Round</span>
-          </div>
-        </Link>
 
-        <Link href="/history">
-          <div className={cn(
-            "flex flex-col items-center justify-center p-2 w-16 rounded-xl transition-all",
-            location === "/history" ? "text-primary bg-primary/10" : "text-muted-foreground hover:text-foreground"
-          )}>
-            <History size={24} />
-            <span className="text-[10px] font-medium mt-1">History</span>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            {/* Category: Play */}
+            <section className="space-y-4">
+              <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-2">
+                <Compass size={14} className="text-primary" /> GAME CENTER
+              </h3>
+              <div className="grid gap-2">
+                {[
+                  { icon: PlusCircle, label: "Start New Round", path: "/setup", desc: "Live scoring & GPS" },
+                  { icon: Calendar, label: "Scheduled Games", path: "/schedule", desc: "Tee times & forecasts" },
+                  { icon: Map, label: "Course Directory", path: "/courses", desc: "Browse 40k+ courses" },
+                ].map((item) => (
+                  <Link key={item.path} href={item.path} onClick={() => setShowFullMenu(false)}>
+                    <div className="flex items-center justify-between p-4 bg-secondary/50 rounded-2xl hover:bg-primary/10 transition-colors group">
+                      <div className="flex items-center gap-4">
+                        <item.icon className="text-primary" size={24} />
+                        <div>
+                          <p className="font-bold">{item.label}</p>
+                          <p className="text-xs text-muted-foreground">{item.desc}</p>
+                        </div>
+                      </div>
+                      <ChevronRight size={16} className="text-muted-foreground group-hover:translate-x-1 transition-transform" />
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </section>
+
+            {/* Category: Stats & Data */}
+            <section className="space-y-4">
+              <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-2">
+                <BarChart3 size={14} className="text-primary" /> PERFORMANCE
+              </h3>
+              <div className="grid gap-2">
+                {[
+                  { icon: History, label: "Round History", path: "/history", desc: "Past scores & scorecards" },
+                  { icon: Trophy, label: "Season Analytics", path: "/stats", desc: "Trends, FIR, GIR & Putts" },
+                  { icon: Users, label: "My Group", path: "/group", desc: "Connect with playing partners" },
+                ].map((item) => (
+                  <Link key={item.path} href={item.path} onClick={() => setShowFullMenu(false)}>
+                    <div className="flex items-center justify-between p-4 bg-secondary/50 rounded-2xl hover:bg-primary/10 transition-colors group">
+                      <div className="flex items-center gap-4">
+                        <item.icon className="text-primary" size={24} />
+                        <div>
+                          <p className="font-bold">{item.label}</p>
+                          <p className="text-xs text-muted-foreground">{item.desc}</p>
+                        </div>
+                      </div>
+                      <ChevronRight size={16} className="text-muted-foreground group-hover:translate-x-1 transition-transform" />
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </section>
           </div>
-        </Link>
-        
-        {/* Placeholder for settings/profile */}
-        <div className="flex flex-col items-center justify-center p-2 w-16 rounded-xl text-muted-foreground opacity-50">
-          <Settings size={24} />
-          <span className="text-[10px] font-medium mt-1">Settings</span>
         </div>
+      )}
+
+      {/* Floating Bottom Nav */}
+      <nav className="fixed bottom-6 left-6 right-6 bg-card/80 backdrop-blur-xl border border-white/10 h-16 rounded-3xl flex items-center justify-around z-50 shadow-2xl">
+        {mainNav.map((item) => (
+          <button 
+            key={item.path}
+            onClick={() => {
+              if (item.label === "More") {
+                setShowFullMenu(true);
+              } else {
+                location !== item.path && (window.location.href = item.path);
+              }
+            }}
+            className={cn(
+              "flex flex-col items-center justify-center p-2 w-14 rounded-2xl transition-all duration-300",
+              location === item.path ? "text-primary scale-110" : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <item.icon size={22} strokeWidth={location === item.path ? 2.5 : 2} />
+            <span className="text-[9px] font-bold mt-1 uppercase tracking-tighter">{item.label}</span>
+          </button>
+        ))}
       </nav>
     </div>
   );
