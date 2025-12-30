@@ -18,10 +18,24 @@ export default function SetupPage() {
   // State for Step 1: Course
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
   const [isScanning, setIsScanning] = useState(false); // Mock scanning state
+  const [searchQuery, setSearchQuery] = useState("");
 
-  // State for Step 2: Players
-  const [selectedPlayers, setSelectedPlayers] = useState<{player: Player, tee: TeeColor}[]>([]);
-  const [availablePlayers] = useState<Player[]>(MOCK_PLAYERS);
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!searchQuery.trim()) return;
+    
+    // Simple search logic: match course name
+    const found = MOCK_COURSES.find(c => 
+      c.name.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+    
+    if (found) {
+      setSelectedCourse(found);
+    } else {
+      // If not found, just use the second one as a fallback for the mockup
+      setSelectedCourse(MOCK_COURSES[1]); 
+    }
+  };
 
   const handleScan = () => {
     setIsScanning(true);
@@ -31,6 +45,10 @@ export default function SetupPage() {
       setIsScanning(false);
     }, 1500);
   };
+
+  // State for Step 2: Players
+  const [selectedPlayers, setSelectedPlayers] = useState<{player: Player, tee: TeeColor}[]>([]);
+  const [availablePlayers] = useState<Player[]>(MOCK_PLAYERS);
 
   const togglePlayer = (player: Player) => {
     if (selectedPlayers.find(p => p.player.id === player.id)) {
@@ -95,16 +113,21 @@ export default function SetupPage() {
                   <p className="text-xs text-muted-foreground">Auto-detect course & pars</p>
                 </button>
 
-                <div className="relative">
+                <form onSubmit={handleSearch} className="relative">
                   <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none text-muted-foreground">
                     <Search size={20} />
                   </div>
                   <input 
                     type="text" 
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search for course..."
                     className="w-full bg-card border border-border rounded-xl py-4 pl-10 pr-4 text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary focus:outline-none"
                   />
-                </div>
+                  <button type="submit" className="absolute inset-y-0 right-3 flex items-center text-primary font-bold">
+                    GO
+                  </button>
+                </form>
               </div>
             ) : (
               // Selected Course Display

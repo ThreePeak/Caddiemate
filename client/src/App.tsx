@@ -15,6 +15,13 @@ function Router() {
       <Route path="/" component={HomePage} />
       <Route path="/setup" component={SetupPage} />
       <Route path="/round/:id" component={ActiveRoundPage} />
+      <Route path="/history">
+        <div className="p-8 text-center min-h-screen bg-background">
+          <h1 className="text-2xl font-sport font-bold mb-4">ROUND HISTORY</h1>
+          <p className="text-muted-foreground">Your past rounds will appear here. Currently in mockup mode.</p>
+          <button onClick={() => window.history.back()} className="mt-6 text-primary font-bold">Go Back</button>
+        </div>
+      </Route>
       <Route component={NotFound} />
     </Switch>
   );
