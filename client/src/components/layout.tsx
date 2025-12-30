@@ -3,10 +3,12 @@ import {
   Home, PlusCircle, History, Settings, 
   Map, Trophy, Users, LayoutDashboard, 
   CloudSun, Zap, MoreHorizontal, Compass,
-  ChevronRight, Calendar, BarChart3, Bell
+  ChevronRight, Calendar, BarChart3, Bell,
+  Play
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { storage } from "@/lib/storage";
 
 interface NavItem {
   icon: any;
@@ -26,17 +28,30 @@ const mainNav: NavItem[] = [
 export default function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [showFullMenu, setShowFullMenu] = useState(false);
+  const [activeRoundId, setActiveRoundId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const rounds = storage.getRounds();
+    const active = rounds.find(r => r.status === 'active');
+    if (active) {
+      setActiveRoundId(active.id);
+    } else {
+      setActiveRoundId(null);
+    }
+  }, [location]);
+
+  const isRoundScreen = location.startsWith('/round/');
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col font-sans selection:bg-primary/30">
       {/* Top Experience Bar */}
       <header className="fixed top-0 left-0 right-0 h-16 bg-background/80 backdrop-blur-xl border-b border-white/5 z-50 px-6 flex items-center justify-between">
-        <div className="flex items-center gap-2">
+        <Link href="/" className="flex items-center gap-2">
           <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
             <Zap size={18} fill="currentColor" className="text-background" />
           </div>
           <span className="text-xl font-bold font-sport tracking-tighter">CADDIEMATE</span>
-        </div>
+        </Link>
         <div className="flex items-center gap-4">
           <button className="p-2 text-muted-foreground hover:text-primary transition-colors relative">
             <Bell size={20} />
@@ -48,8 +63,18 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
+      {/* Active Round Banner (only if NOT on round screen) */}
+      {activeRoundId && !isRoundScreen && (
+        <Link href={`/round/${activeRoundId}`}>
+          <div className="fixed top-16 left-0 right-0 h-12 bg-primary text-background z-40 flex items-center justify-center gap-2 font-bold text-sm animate-in slide-in-from-top duration-300">
+            <Play size={14} fill="currentColor" />
+            LIVE ROUND ACTIVE • TAP TO RETURN
+          </div>
+        </Link>
+      )}
+
       {/* Primary Content Scrollable */}
-      <main className="flex-1 pt-16 pb-24 overflow-y-auto">
+      <main className={cn("flex-1 pt-16 pb-24 overflow-y-auto", activeRoundId && !isRoundScreen && "pt-28")}>
         {children}
       </main>
 
@@ -58,7 +83,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <div className="fixed inset-0 bg-background/95 backdrop-blur-2xl z-[60] p-8 animate-in fade-in zoom-in-95 duration-200 overflow-y-auto">
           <div className="flex justify-between items-center mb-8">
             <h2 className="text-3xl font-sport font-bold text-primary">NAVIGATION</h2>
-            <button onClick={() => setShowFullMenu(false)} className="p-2 bg-secondary rounded-full">
+            <button onClick={() => setShowFullMenu(false)} className="p-2 bg-secondary rounded-full text-foreground">
               <PlusCircle className="rotate-45" />
             </button>
           </div>
@@ -130,7 +155,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               if (item.label === "More") {
                 setShowFullMenu(true);
               } else {
-                location !== item.path && (window.location.href = item.path);
+                window.location.href = item.path;
               }
             }}
             className={cn(
